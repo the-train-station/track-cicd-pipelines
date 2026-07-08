@@ -1,0 +1,202 @@
+# =============================================================================
+# Gated CI/CD Pipeline: Unit, Integration, and E2E Tests as Deployment Gates
+# =============================================================================
+# Three independent test jobs run in parallel. The deploy job only runs if
+# ALL THREE pass, via `needs: [unit-tests, integration-tests, e2e-tests]`.
+# A failure in any one job halts the deploy automatically — that dependency
+# declaration IS the gate, not a comment or a manual check.
+# =============================================================================
+
+name: Gated Test Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: gated-pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Job: Unit Tests
+  # Fast, isolated logic tests — no network, filesystem, or database.
+  # ---------------------------------------------------------------------------
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # jest-junit produces a JUnit XML report other tools (test dashboards,
+      # this very artifact upload) can consume without parsing Jest's own
+      # console output.
+      - name: Run unit tests
+        run: pnpm test:unit -- --ci --reporters=default --reporters=jest-junit
+        env:
+          JEST_JUNIT_OUTPUT_DIR: ./reports/unit
+
+      # if: always() ensures the report uploads even when tests fail — you
+      # need the evidence most when the job is red, not when it's green.
+      - name: Upload unit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: reports/unit/
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Job: Integration Tests
+  # Exercises real dependencies via a service container, not mocks.
+  # ---------------------------------------------------------------------------
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: app_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run database migrations
+        run: pnpm migrate
+        env:
+          DATABASE_URL: postgresql://postgres:test@localhost:5432/app_test
+
+      - name: Run integration tests
+        run: pnpm test:integration -- --ci --reporters=default --reporters=jest-junit
+        env:
+          DATABASE_URL: postgresql://postgres:test@localhost:5432/app_test
+          JEST_JUNIT_OUTPUT_DIR: ./reports/integration
+
+      - name: Upload integration test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-results
+          path: reports/integration/
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Job: End-to-End Tests
+  # Slowest, most expensive tier — keep this suite scoped to critical
+  # journeys only (login, checkout, core CRUD), not full-app regression.
+  # ---------------------------------------------------------------------------
+  e2e-tests:
+    name: End-to-End Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Build application
+        run: pnpm build
+
+      - name: Run E2E tests
+        run: pnpm test:e2e -- --reporter=junit
+        env:
+          PLAYWRIGHT_JUNIT_OUTPUT_NAME: ./reports/e2e/results.xml
+
+      - name: Upload E2E test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-results
+          path: reports/e2e/
+          retention-days: 14
+
+      # Traces are large — only keep them on failure, and for a shorter
+      # window than the JUnit reports.
+      - name: Upload Playwright trace on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Job: Deploy
+  # THE GATE: this job cannot start unless unit-tests, integration-tests,
+  # AND e2e-tests all succeeded. If any one fails, GitHub Actions marks
+  # this job "skipped" — not run, not attempted.
+  # ---------------------------------------------------------------------------
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    needs: [unit-tests, integration-tests, e2e-tests]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: production
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Replace with your real deploy step (aws s3 sync, kubectl apply,
+      # serverless deploy, etc). The point of this lab is the `needs:` gate
+      # above, not the deployment mechanism itself.
+      - name: Deploy application
+        run: echo "All quality gates passed — deploying to production"

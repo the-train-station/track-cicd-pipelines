@@ -1,0 +1,107 @@
+# =============================================================================
+# A/B Rollout Router: Validate and Publish a Feature-Flag Percentage Split
+# =============================================================================
+# Two independent jobs:
+#   1. validate-config — runs on every PR touching variant-config.yml,
+#      catching a bad rollout (weights that don't sum to 100, a missing
+#      guardrail) before it merges.
+#   2. deploy-config — on merge to main, publishes the config to wherever
+#      the application reads it at request time (here: an S3 object —
+#      swap for SSM Parameter Store, a feature-flag SaaS, etc).
+#
+# Both variants are already deployed in the application code from day one.
+# There is no separate "deploy variant B" step — this pipeline only ever
+# changes what PERCENTAGE of traffic each variant receives.
+# =============================================================================
+
+name: A/B Rollout Router
+
+on:
+  pull_request:
+    paths:
+      - "lab/variant-config.yml"
+  push:
+    branches: [main]
+    paths:
+      - "lab/variant-config.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Job: Validate Rollout Config
+  # Fails the PR check if the config is structurally unsafe to publish.
+  # ---------------------------------------------------------------------------
+  validate-config:
+    name: Validate Rollout Config
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyYAML
+        run: pip install pyyaml
+
+      # Catching a bad weight sum or a missing guardrail here is a lot
+      # cheaper than catching it after real traffic has been misrouted.
+      - name: Validate variant-config.yml
+        run: |
+          python - <<'PY'
+          import sys
+          import yaml
+
+          with open("lab/variant-config.yml") as f:
+              config = yaml.safe_load(f)
+
+          weights = sum(v["weight"] for v in config["variants"])
+          if weights != 100:
+              sys.exit(f"variant weights sum to {weights}, expected 100")
+
+          required_guardrails = {
+              "max_error_rate_pct",
+              "max_error_rate_delta_pct",
+              "max_p95_latency_delta_ms",
+              "min_sample_size_per_variant",
+          }
+          missing = required_guardrails - set(config.get("guardrails", {}))
+          if missing:
+              sys.exit(f"missing guardrails: {sorted(missing)}")
+
+          if "primary_metric" not in config:
+              sys.exit("primary_metric is required")
+
+          print("variant-config.yml is valid")
+          PY
+
+  # ---------------------------------------------------------------------------
+  # Job: Publish Rollout Config
+  # Only runs after validation passes and only on merge to main.
+  # ---------------------------------------------------------------------------
+  deploy-config:
+    name: Publish Rollout Config
+    runs-on: ubuntu-latest
+    needs: validate-config
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: production
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Swap this step for however your app actually reads the split at
+      # request time: SSM Parameter Store, a feature-flag SaaS (LaunchDarkly,
+      # Unleash), or a config service. This pipeline's job ends at "publish
+      # the validated config" — the traffic split itself happens in the app
+      # or edge layer, not in CI.
+      - name: Publish config to app config store
+        run: |
+          echo "Publishing lab/variant-config.yml to s3://${{ vars.CONFIG_BUCKET }}/checkout-redesign.yml"
+          aws s3 cp lab/variant-config.yml "s3://${{ vars.CONFIG_BUCKET }}/checkout-redesign.yml"
+        env:
+          AWS_REGION: us-east-1
