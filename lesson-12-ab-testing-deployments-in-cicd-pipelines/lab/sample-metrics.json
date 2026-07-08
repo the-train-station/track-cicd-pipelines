@@ -1,0 +1,14 @@
+{
+  "control": {
+    "sample_size": 5200,
+    "conversion_rate": 0.041,
+    "error_rate_pct": 0.3,
+    "p95_latency_ms": 420
+  },
+  "treatment": {
+    "sample_size": 5100,
+    "conversion_rate": 0.048,
+    "error_rate_pct": 0.4,
+    "p95_latency_ms": 460
+  }
+}

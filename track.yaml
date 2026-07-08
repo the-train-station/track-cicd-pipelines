@@ -9,3 +9,6 @@ lessons:
   - { order: 2, dir: lesson-02-github-actions-ci-cd-workshop, tier: free }
   - { order: 3, dir: lesson-03-github-actions-starter-workflows, tier: free }
   - { order: 4, dir: lesson-04-gitlab-ci-cd-tutorial, tier: free }
+  - { order: 11, dir: lesson-11-automated-testing-gates-in-cicd-pipelines, tier: free }
+  - { order: 12, dir: lesson-12-ab-testing-deployments-in-cicd-pipelines, tier: free }
+  - { order: 13, dir: lesson-13-provisioning-cicd-infrastructure-with-iac, tier: free }

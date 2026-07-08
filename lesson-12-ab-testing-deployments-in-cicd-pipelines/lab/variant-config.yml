@@ -1,0 +1,24 @@
+# A/B rollout configuration for the "checkout-redesign" feature flag.
+#
+# Weights must sum to 100. bucket_salt seeds the hash used to deterministically
+# assign a user to a variant — change it only if you need to re-randomize
+# assignment (for example, after fixing a bucketing bug), since changing the
+# salt moves every user into a new bucket.
+feature: checkout-redesign
+bucket_salt: "2026-07-checkout-v1"
+
+variants:
+  - name: control
+    weight: 50
+  - name: treatment
+    weight: 50
+
+# Guardrails are checked BEFORE the primary metric. If any guardrail fails,
+# the rollout holds regardless of how well the primary metric is trending.
+guardrails:
+  max_error_rate_pct: 1.0          # absolute error-rate ceiling per variant
+  max_error_rate_delta_pct: 0.5    # treatment can't be worse than control by more than this (percentage points)
+  max_p95_latency_delta_ms: 150    # treatment can't be slower than control by more than this
+  min_sample_size_per_variant: 1000
+
+primary_metric: conversion_rate
