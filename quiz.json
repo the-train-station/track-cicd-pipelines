@@ -1,0 +1,675 @@
+{
+  "version": 1,
+  "track_slug": "cicd-pipelines",
+  "passing_score": 80,
+  "lessons": [
+    {
+      "lesson_dir": "lesson-01-deployment-strategies-explained-blue-green-canary-rolling",
+      "stem": "deployment-strategies-explained-blue-green-canary-rolling",
+      "resource_id": "cicd-pipelines-deployment-strategies-explained-blue-green-canary-rolling",
+      "content_status": "authored",
+      "objectives": [
+        "Compare blue/green, canary, and rolling deployments by rollback speed, infrastructure cost, and blast radius",
+        "Choose a deployment strategy for a set of constraints and justify the rejected alternatives",
+        "Explain how database migration compatibility constrains which rollout strategies are safe",
+        "Identify the platform capabilities each strategy requires before it can be run safely",
+        "Define rollback triggers and session-handling guardrails for a staged rollout"
+      ],
+      "questions": [
+        {
+          "id": "cicd-pipelines-deployment-strategies-explained-blue-green-canary-rolling-q1",
+          "type": "multiple_choice",
+          "difficulty": "beginner",
+          "objective": "Compare blue/green, canary, and rolling deployments by rollback speed, infrastructure cost, and blast radius",
+          "prompt": "A stateless service runs on 12 instances. The team wants zero-downtime releases but has no budget for extra capacity and no weighted-routing layer in front of the fleet. Which strategy fits those constraints?",
+          "options": [
+            { "id": "a", "text": "Blue/green, keeping the previous environment warm for instant rollback" },
+            { "id": "b", "text": "Canary, starting at 5% of traffic and ramping over an hour" },
+            { "id": "c", "text": "Rolling, replacing instances a few at a time behind health checks" },
+            { "id": "d", "text": "Recreate, stopping every instance and then starting the new version" }
+          ],
+          "answer": ["c"],
+          "explanation": "Rolling reuses the existing fleet and needs only health checks plus enough spare capacity to replace a few instances at a time. Blue/green is the tempting pick because its rollback is fastest, but it requires a second full-size environment that the budget rules out.",
+          "source": "Lesson section: 'Step 4: Identify the Hidden Requirements'"
+        },
+        {
+          "id": "cicd-pipelines-deployment-strategies-explained-blue-green-canary-rolling-q2",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Explain how database migration compatibility constrains which rollout strategies are safe",
+          "prompt": "A rolling update ships a migration that renames a column, and the new code reads only the new name. For about four minutes, old and new pods both serve production traffic. What fails?",
+          "options": [
+            { "id": "a", "text": "Nothing, because the orchestrator stops old pods before the migration is applied" },
+            { "id": "b", "text": "Old pods start erroring, because the column they query no longer exists" },
+            { "id": "c", "text": "New pods start erroring, because migrations only run after the rollout finishes" },
+            { "id": "d", "text": "Readiness probes fail on the new pods, so the rollout halts before users notice" }
+          ],
+          "answer": ["b"],
+          "explanation": "A rolling update deliberately runs two code versions side by side, so the migration must be backward compatible with the version still serving traffic. The readiness-probe answer is tempting, but the new pods are healthy here; it is the old ones that break.",
+          "source": "Lesson section: 'Key Takeaways' (Stateful systems add constraints)"
+        },
+        {
+          "id": "cicd-pipelines-deployment-strategies-explained-blue-green-canary-rolling-q3",
+          "type": "multi_select",
+          "difficulty": "intermediate",
+          "objective": "Identify the platform capabilities each strategy requires before it can be run safely",
+          "prompt": "Before a canary held at 5% can tell you anything actionable, what has to already exist?",
+          "options": [
+            { "id": "a", "text": "Weighted routing that can hold a fixed share of requests on the new version" },
+            { "id": "b", "text": "Metrics tagged by version, so canary and stable can be compared apart" },
+            { "id": "c", "text": "A second full-size environment running the previous version" },
+            { "id": "d", "text": "An abort threshold agreed in advance, not argued during the rollout" },
+            { "id": "e", "text": "A downtime window scheduled before any traffic is shifted" }
+          ],
+          "answer": ["a", "b", "d"],
+          "explanation": "A canary is routing plus observability plus a pre-agreed decision rule; without version-segmented metrics you are watching an aggregate that a 5% slice cannot move. The duplicate environment belongs to blue/green and the downtime window to recreate.",
+          "source": "Lesson section: 'Step 4: Identify the Hidden Requirements'"
+        },
+        {
+          "id": "cicd-pipelines-deployment-strategies-explained-blue-green-canary-rolling-q4",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Choose a deployment strategy for a set of constraints and justify the rejected alternatives",
+          "prompt": "A multi-tenant SaaS must move free-tier tenants onto an extracted notification service first, keep enterprise tenants on the monolith, and reverse the change one tenant at a time. The platform offers percentage-based canary routing. Why isn't that enough?",
+          "options": [
+            { "id": "a", "text": "Canary routing forces a redeploy every time the percentage is changed" },
+            { "id": "b", "text": "Canary routing cannot keep two versions of a service running concurrently" },
+            { "id": "c", "text": "Canary routing splits by share of traffic, not by which tenant is calling" },
+            { "id": "d", "text": "Canary routing needs a duplicate environment this team has not budgeted for" }
+          ],
+          "answer": ["c"],
+          "explanation": "The requirement is segment targeting and per-tenant reversal, which needs a feature flag keyed on tenant ID; a percentage split assigns traffic without regard to who the caller is. Running two versions at once is exactly what canary does well, so option b inverts the truth.",
+          "source": "Lesson lab: 'decision-exercise.md', Scenario 4 answer key"
+        },
+        {
+          "id": "cicd-pipelines-deployment-strategies-explained-blue-green-canary-rolling-q5",
+          "type": "multiple_choice",
+          "difficulty": "advanced",
+          "objective": "Define rollback triggers and session-handling guardrails for a staged rollout",
+          "prompt": "A blue/green cutover points the load balancer at green, and blue is torn down 60 seconds later. What happens to users who were already holding long-lived WebSocket connections to blue?",
+          "options": [
+            { "id": "a", "text": "Their connections are severed, because the cutover only redirects new connections" },
+            { "id": "b", "text": "The load balancer transparently migrates the open sockets over to green" },
+            { "id": "c", "text": "They stay on blue indefinitely, since the balancer cannot reclaim established sockets" },
+            { "id": "d", "text": "They are dropped at the moment of the cutover, before blue is torn down" }
+          ],
+          "answer": ["a"],
+          "explanation": "A cutover changes where new connections land; established connections keep talking to blue until blue disappears, which is why a drain window is a required guardrail. Option d is close but wrong on timing: the break comes at teardown, not at the switch.",
+          "source": "Lesson section: 'Step 6: Define Guardrails for a Safe Rollout'"
+        }
+      ]
+    },
+    {
+      "lesson_dir": "lesson-02-github-actions-ci-cd-workshop",
+      "stem": "github-actions-ci-cd-workshop",
+      "resource_id": "cicd-pipelines-github-actions-ci-cd-workshop",
+      "content_status": "authored",
+      "objectives": [
+        "Configure workflow triggers, permissions, and concurrency for a pull-request CI pipeline",
+        "Diagnose a failing GitHub Actions workflow from its YAML and step logs",
+        "Explain how protected environments turn a workflow into an enforced deployment gate",
+        "Scope GITHUB_TOKEN permissions to least privilege for a job",
+        "Explain what a pull request from a fork can and cannot access in a workflow"
+      ],
+      "questions": [
+        {
+          "id": "cicd-pipelines-github-actions-ci-cd-workshop-q1",
+          "type": "multiple_choice",
+          "difficulty": "beginner",
+          "objective": "Configure workflow triggers, permissions, and concurrency for a pull-request CI pipeline",
+          "prompt": "A developer pushes three commits in two minutes to the same pull request branch. The workflow declares `concurrency` with `group: ci-${{ github.ref }}` and `cancel-in-progress: true`. What happens?",
+          "options": [
+            { "id": "a", "text": "All three runs finish and whichever completes last reports the check" },
+            { "id": "b", "text": "The two earlier runs are canceled and only the newest one continues" },
+            { "id": "c", "text": "The later two runs queue behind the first and start when it completes" },
+            { "id": "d", "text": "The second run is dropped and the third queues behind the first" }
+          ],
+          "answer": ["b"],
+          "explanation": "A shared concurrency group allows one run at a time, and `cancel-in-progress: true` terminates the run already executing so the newest one takes over. Queueing is what you get with the default `cancel-in-progress: false`, not with it enabled.",
+          "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency"
+        },
+        {
+          "id": "cicd-pipelines-github-actions-ci-cd-workshop-q2",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Diagnose a failing GitHub Actions workflow from its YAML and step logs",
+          "prompt": "A repository installs with `pnpm install --frozen-lockfile` and ships only `pnpm-lock.yaml`, but its workflow configures `actions/setup-node` with `cache: \"npm\"`. What is the result?",
+          "options": [
+            { "id": "a", "text": "The step succeeds but caches nothing, and the install runs normally" },
+            { "id": "b", "text": "The step succeeds and stores the pnpm store under an npm cache key" },
+            { "id": "c", "text": "The install step fails instead, because `npm ci` is invoked implicitly" },
+            { "id": "d", "text": "The Setup Node step fails: no lock file matches the npm cache patterns" }
+          ],
+          "answer": ["d"],
+          "explanation": "When `cache` is set, setup-node looks for that manager's lock file in the workspace and throws `Dependencies lock file is not found in ...` when none is present, failing the step outright. It does not degrade to a silent no-op, which is the intuitive but wrong guess.",
+          "source": "https://github.com/actions/setup-node/blob/main/src/cache-restore.ts"
+        },
+        {
+          "id": "cicd-pipelines-github-actions-ci-cd-workshop-q3",
+          "type": "multi_select",
+          "difficulty": "intermediate",
+          "objective": "Scope GITHUB_TOKEN permissions to least privilege for a job",
+          "prompt": "A job checks out the repository and requests an OIDC token so it can assume an AWS role instead of using a long-lived access key. Which statements about its `permissions:` block are correct?",
+          "options": [
+            { "id": "a", "text": "`contents: read` is required for `actions/checkout` to clone the repo" },
+            { "id": "b", "text": "`id-token: write` is required to request the OIDC JWT" },
+            { "id": "c", "text": "Any permission not listed in the block is set to `none`" },
+            { "id": "d", "text": "`secrets: read` must be added before repository secrets resolve" },
+            { "id": "e", "text": "`id-token: write` also grants the token write access to repository contents" }
+          ],
+          "answer": ["a", "b", "c"],
+          "explanation": "Specifying any permission narrows every unlisted scope to `none`, so the block must name both scopes the job actually uses. There is no `secrets` scope, and `id-token: write` only permits fetching and setting the OIDC token, not writing to the repository.",
+          "source": "https://docs.github.com/en/actions/reference/security/oidc"
+        },
+        {
+          "id": "cicd-pipelines-github-actions-ci-cd-workshop-q4",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Explain how protected environments turn a workflow into an enforced deployment gate",
+          "prompt": "A `deploy` job sets `environment: production`, which has one required reviewer configured. A push to `main` triggers the workflow. What is true while the approval is pending?",
+          "options": [
+            { "id": "a", "text": "The job runs its steps and pauses just before the final one" },
+            { "id": "b", "text": "The job is skipped and has to be re-run by hand after approval" },
+            { "id": "c", "text": "The job is waiting and its environment secrets are not yet readable" },
+            { "id": "d", "text": "The job runs with repository secrets standing in for environment secrets" }
+          ],
+          "answer": ["c"],
+          "explanation": "The job does not start at all until a reviewer approves, and environment secrets are only released to it once every protection rule has passed. Nothing is skipped and no fallback secret source is substituted.",
+          "source": "https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments"
+        },
+        {
+          "id": "cicd-pipelines-github-actions-ci-cd-workshop-q5",
+          "type": "true_false",
+          "difficulty": "advanced",
+          "objective": "Explain what a pull request from a fork can and cannot access in a workflow",
+          "prompt": "A workflow triggered by the `pull_request` event from a forked repository receives the base repository's secrets and a read/write `GITHUB_TOKEN`.",
+          "options": [
+            { "id": "a", "text": "True" },
+            { "id": "b", "text": "False" }
+          ],
+          "answer": ["b"],
+          "explanation": "On `pull_request` from a fork, secrets are withheld and `GITHUB_TOKEN` is read-only, which is what makes it safe to run untrusted contributor code. The `pull_request_target` event is the one that grants secrets and a read/write token, and that is exactly why it must not check out fork code.",
+          "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows"
+        }
+      ]
+    },
+    {
+      "lesson_dir": "lesson-03-github-actions-starter-workflows",
+      "stem": "github-actions-starter-workflows",
+      "resource_id": "cicd-pipelines-github-actions-starter-workflows",
+      "content_status": "authored",
+      "objectives": [
+        "Harden an adopted starter workflow by pinning actions and scoping permissions",
+        "Compare reusable workflows and composite actions and choose the right one for a case",
+        "Configure a matrix strategy and its fail-fast behavior for compatibility testing",
+        "Wire inputs and outputs between a caller workflow and a reusable workflow",
+        "Explain how templates in actions/starter-workflows are structured and surfaced"
+      ],
+      "questions": [
+        {
+          "id": "cicd-pipelines-github-actions-starter-workflows-q1",
+          "type": "multiple_choice",
+          "difficulty": "beginner",
+          "objective": "Harden an adopted starter workflow by pinning actions and scoping permissions",
+          "prompt": "The hardening step replaces `uses: some-org/action@v3` with `uses: some-org/action@<full-commit-sha>` before the workflow goes into a production repository. What risk does that remove?",
+          "options": [
+            { "id": "a", "text": "SHAs let GitHub cache the action between workflow runs" },
+            { "id": "b", "text": "Version tags are resolved at queue time and slow the job down" },
+            { "id": "c", "text": "Major-version tags are ignored entirely for third-party actions" },
+            { "id": "d", "text": "A tag can be repointed at different code after you reviewed it" }
+          ],
+          "answer": ["d"],
+          "explanation": "Tags are mutable refs, so an action author (or an attacker with push access) can move `v3` to new code that your pipeline then runs with your token. Pinning is a supply-chain control, not a caching or performance optimization.",
+          "source": "https://docs.github.com/actions/security-guides/security-hardening-for-github-actions"
+        },
+        {
+          "id": "cicd-pipelines-github-actions-starter-workflows-q2",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Compare reusable workflows and composite actions and choose the right one for a case",
+          "prompt": "You want to bundle four setup steps that must execute on the caller's runner and share its workspace with the steps around them. What do you build?",
+          "options": [
+            { "id": "a", "text": "A composite action, referenced by `uses:` inside `steps:`" },
+            { "id": "b", "text": "A reusable workflow, referenced by `uses:` at the job level" },
+            { "id": "c", "text": "A composite action, invoked through an `on: workflow_call` trigger" },
+            { "id": "d", "text": "A reusable workflow, referenced by `uses:` inside `steps:`" }
+          ],
+          "answer": ["a"],
+          "explanation": "A composite action runs as a step inside the caller's job, so it shares that runner and workspace. A reusable workflow is invoked at the job level and creates its own job with an isolated workspace, which breaks the shared-workspace requirement.",
+          "source": "Lesson lab: 'composite-action/action.yml' header comment"
+        },
+        {
+          "id": "cicd-pipelines-github-actions-starter-workflows-q3",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Configure a matrix strategy and its fail-fast behavior for compatibility testing",
+          "prompt": "A matrix runs the suite on Node 18, 20, and 22. Node 18 fails after two minutes and the other two entries are canceled before they finish. Which default caused that, and what do you set to see all three results?",
+          "options": [
+            { "id": "a", "text": "`continue-on-error` defaults to false; set it to true on the job" },
+            { "id": "b", "text": "`max-parallel` defaults to 1; raise it to 3 so all entries run" },
+            { "id": "c", "text": "`fail-fast` defaults to true; set `fail-fast: false`" },
+            { "id": "d", "text": "`cancel-in-progress` defaults to true; set it to false" }
+          ],
+          "answer": ["c"],
+          "explanation": "`strategy.fail-fast` defaults to true and cancels all in-progress and queued jobs in the matrix as soon as one fails, so compatibility matrices normally set it false. `continue-on-error` would also let siblings finish but changes how the failure is reported, and `cancel-in-progress` belongs to `concurrency`, not to matrices.",
+          "source": "https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations"
+        },
+        {
+          "id": "cicd-pipelines-github-actions-starter-workflows-q4",
+          "type": "multi_select",
+          "difficulty": "intermediate",
+          "objective": "Wire inputs and outputs between a caller workflow and a reusable workflow",
+          "prompt": "The lab's caller job passes a matrix value into `reusable-workflow.yml` and reads a coverage value back out. Which statements about that interface hold?",
+          "options": [
+            { "id": "a", "text": "The caller supplies values under `with:` on the calling job" },
+            { "id": "b", "text": "Each entry under `on.workflow_call.inputs` declares a `type`" },
+            { "id": "c", "text": "The workflow output maps to a job output under `on.workflow_call.outputs`" },
+            { "id": "d", "text": "The calling job can add its own `steps:` alongside `uses:`" },
+            { "id": "e", "text": "The caller passes inputs by setting workflow-level `env:` variables" }
+          ],
+          "answer": ["a", "b", "c"],
+          "explanation": "A calling job is defined by `uses:` plus `with:` (and `secrets:`), and the called workflow declares typed inputs and maps a job output up through `on.workflow_call.outputs`. A job that calls a reusable workflow cannot also define `steps:`, and `env:` is not inherited across the call boundary.",
+          "source": "https://docs.github.com/en/actions/concepts/workflows-and-actions/reusable-workflows"
+        },
+        {
+          "id": "cicd-pipelines-github-actions-starter-workflows-q5",
+          "type": "multiple_choice",
+          "difficulty": "advanced",
+          "objective": "Explain how templates in actions/starter-workflows are structured and surfaced",
+          "prompt": "You add `ci/my-template.yml` to a fork of `actions/starter-workflows`, but it never shows up in the Actions onboarding UI. What is missing?",
+          "options": [
+            { "id": "a", "text": "A row for this template in the repository's top-level README table" },
+            { "id": "b", "text": "A matching `ci/properties/my-template.properties.json` file" },
+            { "id": "c", "text": "A `categories:` key added inside the workflow YAML file itself" },
+            { "id": "d", "text": "An SVG under `icons/` referenced from the workflow's `name:` key" }
+          ],
+          "answer": ["b"],
+          "explanation": "Every template needs a sibling `.properties.json` under that category's `properties/` folder, holding the name, description, iconName, and categories the UI renders. Those fields live in the JSON, not as extra keys in the workflow YAML.",
+          "source": "https://github.com/actions/starter-workflows"
+        }
+      ]
+    },
+    {
+      "lesson_dir": "lesson-04-gitlab-ci-cd-tutorial",
+      "stem": "gitlab-ci-cd-tutorial",
+      "resource_id": "cicd-pipelines-gitlab-ci-cd-tutorial",
+      "content_status": "authored",
+      "objectives": [
+        "Diagnose a GitLab pipeline whose jobs stay pending or are never created",
+        "Choose between artifacts and cache for a given file",
+        "Write `rules` that scope a job to merge requests or the default branch",
+        "Use `needs` to run jobs ahead of their stage ordering",
+        "Configure a manual, environment-gated production deploy with protected variables"
+      ],
+      "questions": [
+        {
+          "id": "cicd-pipelines-gitlab-ci-cd-tutorial-q1",
+          "type": "multiple_choice",
+          "difficulty": "beginner",
+          "objective": "Diagnose a GitLab pipeline whose jobs stay pending or are never created",
+          "prompt": "A new pipeline appears in the UI but every job sits at `pending` and no logs are produced. What do you check before touching the YAML?",
+          "options": [
+            { "id": "a", "text": "Whether `.gitlab-ci.yml` parses cleanly under the CI Lint tool" },
+            { "id": "b", "text": "Whether `stages:` names every stage the jobs reference" },
+            { "id": "c", "text": "Whether a runner is available and its tags match the jobs' `tags:`" },
+            { "id": "d", "text": "Whether the `rules:` conditions matched the current branch name" }
+          ],
+          "answer": ["c"],
+          "explanation": "`pending` means the jobs were created and are waiting for a runner to claim them, so runner availability and tag matching come first. A `rules` mismatch is a real failure mode but produces jobs that never appear at all rather than jobs stuck pending.",
+          "source": "Lesson section: 'Step 1: Confirm You Have a Runner'"
+        },
+        {
+          "id": "cicd-pipelines-gitlab-ci-cd-tutorial-q2",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Choose between artifacts and cache for a given file",
+          "prompt": "The unit test job writes `coverage/cobertura-coverage.xml`, which the merge request widget and a later job both read. Why is declaring it under `cache:` instead of `artifacts:` wrong?",
+          "options": [
+            { "id": "a", "text": "Cache entries are purged at the end of every pipeline run" },
+            { "id": "b", "text": "Cache is scoped to one job and never crosses job boundaries" },
+            { "id": "c", "text": "Cache paths cannot point at nested directories such as `coverage/`" },
+            { "id": "d", "text": "Cache is a best-effort optimization and is not guaranteed to be there" }
+          ],
+          "answer": ["d"],
+          "explanation": "GitLab documents caching as an optimization that is not guaranteed to work, so anything a downstream job or widget must have belongs in `artifacts`, which are stored in GitLab and available for download. Cache actually persists across pipelines rather than being purged, which makes option a the inverse of the truth.",
+          "source": "https://docs.gitlab.com/ci/caching/"
+        },
+        {
+          "id": "cicd-pipelines-gitlab-ci-cd-tutorial-q3",
+          "type": "multi_select",
+          "difficulty": "intermediate",
+          "objective": "Write `rules` that scope a job to merge requests or the default branch",
+          "prompt": "`deploy:production` declares a single rule, `if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH`, with `when: manual` on that rule. Which statements hold?",
+          "options": [
+            { "id": "a", "text": "The job is only created on default-branch pipelines" },
+            { "id": "b", "text": "The pipeline blocks at that job until somebody plays it" },
+            { "id": "c", "text": "`allow_failure` defaults to `false` because `when: manual` sits inside `rules`" },
+            { "id": "d", "text": "Every rule is evaluated and the last matching one decides the outcome" },
+            { "id": "e", "text": "The job is also created on merge request pipelines for the same commit" }
+          ],
+          "answer": ["a", "b", "c"],
+          "explanation": "A standalone manual job defaults to `allow_failure: true`, but a manual job configured through `rules` defaults to `false`, which is what makes the pipeline block rather than sail past. Rules are evaluated in order and the first match wins, so option d reverses the precedence.",
+          "source": "https://docs.gitlab.com/ci/yaml/"
+        },
+        {
+          "id": "cicd-pipelines-gitlab-ci-cd-tutorial-q4",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Use `needs` to run jobs ahead of their stage ordering",
+          "prompt": "`test:e2e` sits in the `test` stage and declares `needs: [build]`. When `build` finishes, a `lint` job in an earlier stage is still running. What does `needs` change?",
+          "options": [
+            { "id": "a", "text": "`test:e2e` waits for every job in the `build` stage before it starts" },
+            { "id": "b", "text": "`test:e2e` starts as soon as `build` finishes, ahead of the stage ordering" },
+            { "id": "c", "text": "`test:e2e` is relocated into the `build` stage for this pipeline run" },
+            { "id": "d", "text": "`test:e2e` starts immediately and pulls `build`'s artifacts once they exist" }
+          ],
+          "answer": ["b"],
+          "explanation": "`needs` converts stage ordering into a DAG, so a job runs the moment its named dependencies complete rather than waiting for whole stages to drain. It still waits for those dependencies, so it cannot start immediately as option d suggests.",
+          "source": "https://docs.gitlab.com/ci/yaml/#needs"
+        },
+        {
+          "id": "cicd-pipelines-gitlab-ci-cd-tutorial-q5",
+          "type": "multiple_choice",
+          "difficulty": "advanced",
+          "objective": "Configure a manual, environment-gated production deploy with protected variables",
+          "prompt": "A deploy job reads `$PROD_DEPLOY_TOKEN`, which is defined as a protected CI/CD variable. It works on `main` but the value is empty when the same job runs from a feature branch pipeline. Why?",
+          "options": [
+            { "id": "a", "text": "Protected variables are exposed only on protected branches or tags" },
+            { "id": "b", "text": "Masked variables are blanked out on any branch other than the default one" },
+            { "id": "c", "text": "Variables only expand inside jobs that declare an `environment:` block" },
+            { "id": "d", "text": "Group-level variables are not inherited by non-default branches" }
+          ],
+          "answer": ["a"],
+          "explanation": "Protection controls when a variable is available: only pipelines running on protected branches or protected tags receive it, which is the point of marking a deploy credential protected. Masking is a separate setting that only replaces the value in job logs.",
+          "source": "https://docs.gitlab.com/ci/variables/"
+        }
+      ]
+    },
+    {
+      "lesson_dir": "lesson-11-automated-testing-gates-in-cicd-pipelines",
+      "stem": "automated-testing-gates-in-cicd-pipelines",
+      "resource_id": "cicd-pipelines-automated-testing-gates-in-cicd-pipelines",
+      "content_status": "authored",
+      "objectives": [
+        "Explain what each test tier catches and why the tiers run in that order",
+        "Configure `needs:` so a deploy cannot run unless every test job succeeded",
+        "Diagnose a pipeline where a deploy ran despite a failing test job",
+        "Configure artifact upload so test evidence survives a failing run",
+        "Explain why a gate has to be an enforced required status check"
+      ],
+      "questions": [
+        {
+          "id": "cicd-pipelines-automated-testing-gates-in-cicd-pipelines-q1",
+          "type": "multiple_choice",
+          "difficulty": "beginner",
+          "objective": "Explain what each test tier catches and why the tiers run in that order",
+          "prompt": "An ORM model and the migration meant to back it have drifted: the code selects a column the database does not have. Which tier catches this first?",
+          "options": [
+            { "id": "a", "text": "Unit tests, because they instantiate the model class directly" },
+            { "id": "b", "text": "Integration tests, because they run against a real database instance" },
+            { "id": "c", "text": "E2E tests, because they exercise the whole stack through a browser" },
+            { "id": "d", "text": "Unit tests, because migration files are loaded during test collection" }
+          ],
+          "answer": ["b"],
+          "explanation": "This is a seam failure between the ORM and the schema, which only shows up when a real database is in the loop, which is exactly what the lab's `postgres` service container provides. Unit tests are isolated from the database by design, so they cannot see the mismatch no matter how the model is exercised.",
+          "source": "Lesson section: 'Overview'"
+        },
+        {
+          "id": "cicd-pipelines-automated-testing-gates-in-cicd-pipelines-q2",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Diagnose a pipeline where a deploy ran despite a failing test job",
+          "prompt": "The `deploy` job shipped a build even though `e2e-tests` was red. Its config reads `needs: [unit-tests, integration-tests, e2e-tests]` together with `if: always()`. Which key defeats the gate?",
+          "options": [
+            { "id": "a", "text": "`needs:` — a list is treated as \"any of these\", not \"all of these\"" },
+            { "id": "b", "text": "The test jobs are missing an explicit `continue-on-error: false`" },
+            { "id": "c", "text": "`if: always()` — the job runs regardless of how its `needs` resolved" },
+            { "id": "d", "text": "`if:` is evaluated before `needs:`, so the dependency never applies" }
+          ],
+          "answer": ["c"],
+          "explanation": "`needs` normally skips a dependent job when any listed job fails or is skipped, and `always()` is precisely the conditional that overrides that skip. The `needs` list itself is correct here: it does mean all three, so removing the `if:` restores the gate.",
+          "source": "https://docs.github.com/actions/using-jobs/using-jobs-in-a-workflow"
+        },
+        {
+          "id": "cicd-pipelines-automated-testing-gates-in-cicd-pipelines-q3",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Configure artifact upload so test evidence survives a failing run",
+          "prompt": "The JUnit upload step carries no `if:` condition. On a run where the test step fails, the report never appears on the run page. What is happening, and what fixes it?",
+          "options": [
+            { "id": "a", "text": "Later steps are skipped once a step fails; add `if: always()` to the upload" },
+            { "id": "b", "text": "The upload runs but writes an empty artifact; add `if: failure()` instead" },
+            { "id": "c", "text": "Nothing is wrong; a failed step does not affect later steps in the job" },
+            { "id": "d", "text": "The artifact is discarded when the job fails; raise `retention-days`" }
+          ],
+          "answer": ["a"],
+          "explanation": "A failed step stops the rest of the job, so the upload never executes and the evidence you need most is missing. `if: failure()` would upload only on failure and lose the passing baseline, so `always()` is the right condition for an evidence artifact.",
+          "source": "Lesson lab: 'gated-pipeline.yml' (Upload unit test results step)"
+        },
+        {
+          "id": "cicd-pipelines-automated-testing-gates-in-cicd-pipelines-q4",
+          "type": "multi_select",
+          "difficulty": "intermediate",
+          "objective": "Configure `needs:` so a deploy cannot run unless every test job succeeded",
+          "prompt": "You have proved the `needs:` gate blocks the deploy job on a red test run. What else has to be true before that gate actually blocks a merge?",
+          "options": [
+            { "id": "a", "text": "The three test jobs are marked required status checks in branch protection" },
+            { "id": "b", "text": "The workflow triggers on `pull_request` against the protected branch" },
+            { "id": "c", "text": "Admin bypass of the protection rule is disabled or deliberately audited" },
+            { "id": "d", "text": "The test jobs declare `needs:` on each other so they run in tier order" },
+            { "id": "e", "text": "The deploy job declares `environment: production` for the checks to bind" }
+          ],
+          "answer": ["a", "b", "c"],
+          "explanation": "The `needs:` gate stops a deploy inside one run; stopping a merge requires the checks to be required by policy on a workflow that actually runs on the pull request. Chaining the test jobs with `needs:` would only make them serial and slower, and an `environment:` on deploy has no bearing on which checks are required.",
+          "source": "Lesson section: 'Step 5: Enforce the Gate with Branch Protection'"
+        },
+        {
+          "id": "cicd-pipelines-automated-testing-gates-in-cicd-pipelines-q5",
+          "type": "multiple_choice",
+          "difficulty": "advanced",
+          "objective": "Explain why a gate has to be an enforced required status check",
+          "prompt": "Someone marks the `deploy` job itself as the single required status check. On a pull request where `e2e-tests` fails, `deploy` is skipped by the `needs:` gate, yet the required check is satisfied. Why?",
+          "options": [
+            { "id": "a", "text": "Skipped jobs are excluded from the merge decision until they eventually run" },
+            { "id": "b", "text": "Required checks only evaluate jobs triggered by `push` events" },
+            { "id": "c", "text": "The job's `if:` condition marks the result neutral rather than failing" },
+            { "id": "d", "text": "A skipped job reports its status as success" }
+          ],
+          "answer": ["d"],
+          "explanation": "GitHub reports a skipped job's status as success, so a check that is skipped by a `needs:` gate never blocks the merge. That is why the required checks must be the test jobs themselves, which genuinely go red, rather than the downstream deploy job.",
+          "source": "https://docs.github.com/actions/using-jobs/using-jobs-in-a-workflow"
+        }
+      ]
+    },
+    {
+      "lesson_dir": "lesson-12-ab-testing-deployments-in-cicd-pipelines",
+      "stem": "ab-testing-deployments-in-cicd-pipelines",
+      "resource_id": "cicd-pipelines-ab-testing-deployments-in-cicd-pipelines",
+      "content_status": "authored",
+      "objectives": [
+        "Explain why an A/B split is a config change rather than a deploy event",
+        "Configure deterministic bucketing so a user's variant stays stable",
+        "Apply guardrail checks in the required order before declaring a winner",
+        "Interpret an A/B result where a guardrail regression contradicts the primary metric",
+        "Validate a variant config in CI before it reaches production traffic"
+      ],
+      "questions": [
+        {
+          "id": "cicd-pipelines-ab-testing-deployments-in-cicd-pipelines-q1",
+          "type": "multiple_choice",
+          "difficulty": "beginner",
+          "objective": "Explain why an A/B split is a config change rather than a deploy event",
+          "prompt": "The team decides to move the treatment variant from 50% of traffic down to 0%. What actually ships to production?",
+          "options": [
+            { "id": "a", "text": "A rollback deploy that strips the treatment code out of the build" },
+            { "id": "b", "text": "A blue/green cutover pointing traffic back at the control environment" },
+            { "id": "c", "text": "A config change carrying new weights; both variants stay deployed" },
+            { "id": "d", "text": "A revert commit that triggers a full redeploy of the service" }
+          ],
+          "answer": ["c"],
+          "explanation": "Both variants are already in the running code, so changing the split is a config publish, not a release event. Redeploying to remove the losing variant is a later cleanup step, not what turning the experiment off requires.",
+          "source": "Lesson section: 'Key Takeaways'"
+        },
+        {
+          "id": "cicd-pipelines-ab-testing-deployments-in-cicd-pipelines-q2",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Configure deterministic bucketing so a user's variant stays stable",
+          "prompt": "Halfway through a running experiment, someone edits `bucket_salt` in `variant-config.yml` to fix a typo in its date prefix. What is the consequence?",
+          "options": [
+            { "id": "a", "text": "Nothing — the salt only sets the order variants appear in the file" },
+            { "id": "b", "text": "Users are rehashed and can flip variants, contaminating the collected data" },
+            { "id": "c", "text": "Existing users keep their variant but new users stop being bucketed" },
+            { "id": "d", "text": "The weights are rederived from the salt, so the split drifts off 50/50" }
+          ],
+          "answer": ["b"],
+          "explanation": "The salt seeds the hash of the user identifier, so changing it reassigns every user and breaks the consistency the deterministic bucketing was there to provide. The weights are read straight from the config and are unaffected by the salt.",
+          "source": "Lesson lab: 'variant-config.yml' (bucket_salt comment)"
+        },
+        {
+          "id": "cicd-pipelines-ab-testing-deployments-in-cicd-pipelines-q3",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Apply guardrail checks in the required order before declaring a winner",
+          "prompt": "Treatment converts 15% better than control, but its p95 latency is 220ms worse against a 150ms guardrail. Both variants cleared the sample size floor. What does the lab's decision procedure return?",
+          "options": [
+            { "id": "a", "text": "WINNER: treatment — the primary metric outranks a latency guardrail" },
+            { "id": "b", "text": "WINNER: control — a guardrail breach automatically promotes control" },
+            { "id": "c", "text": "HOLD — the sample size check runs last and has not yet cleared" },
+            { "id": "d", "text": "HOLD — guardrails are checked before the primary metric" }
+          ],
+          "answer": ["d"],
+          "explanation": "The script checks sample size, then guardrails, and only reaches the primary metric comparison if nothing has broken, so the conversion win is never evaluated. A guardrail breach is a hold and an investigation, not an automatic promotion of the other variant.",
+          "source": "Lesson lab: 'winner-selection.py' (evaluate function)"
+        },
+        {
+          "id": "cicd-pipelines-ab-testing-deployments-in-cicd-pipelines-q4",
+          "type": "multi_select",
+          "difficulty": "intermediate",
+          "objective": "Validate a variant config in CI before it reaches production traffic",
+          "prompt": "Which problems does the `validate-config` job fail a pull request on?",
+          "options": [
+            { "id": "a", "text": "Variant weights that sum to anything other than 100" },
+            { "id": "b", "text": "A guardrail key missing from the required set" },
+            { "id": "c", "text": "A treatment whose measured error rate exceeds the configured ceiling" },
+            { "id": "d", "text": "An absent `primary_metric` key" },
+            { "id": "e", "text": "A `bucket_salt` value reused from an earlier experiment" }
+          ],
+          "answer": ["a", "b", "d"],
+          "explanation": "The validation job reads only the config file, so it catches structural problems: bad weight sums, missing guardrail keys, and a missing primary metric. An error-rate breach is a runtime evaluation the winner-selection script makes against collected metrics, and salt reuse is not checked at all.",
+          "source": "Lesson lab: 'ab-router.yml' (Validate variant-config.yml step)"
+        },
+        {
+          "id": "cicd-pipelines-ab-testing-deployments-in-cicd-pipelines-q5",
+          "type": "multiple_choice",
+          "difficulty": "advanced",
+          "objective": "Interpret an A/B result where a guardrail regression contradicts the primary metric",
+          "prompt": "A 5% canary of the treatment shows p95 latency 300ms worse for logged-in users, while anonymous traffic is flat. Aggregate p95 across all traffic stays inside the guardrail. What does that mean for the rollout decision?",
+          "options": [
+            { "id": "a", "text": "Proceed — the guardrail is defined on aggregate p95 and it passed" },
+            { "id": "b", "text": "Ramp to 25% so the logged-in segment reaches a usable sample size" },
+            { "id": "c", "text": "Hold — the aggregate is masking a real regression in one segment" },
+            { "id": "d", "text": "Roll back and re-run with a new `bucket_salt` to rule out bad bucketing" }
+          ],
+          "answer": ["c"],
+          "explanation": "A regression confined to logged-in users is a genuine regression whose weight in the aggregate grows as the rollout ramps, so the aggregate passing is an artifact of dilution, not evidence of health. Ramping to collect more samples deliberately exposes more of the affected segment to a defect you have already measured.",
+          "source": "Lesson section: 'Self-Assessment'"
+        }
+      ]
+    },
+    {
+      "lesson_dir": "lesson-13-provisioning-cicd-infrastructure-with-iac",
+      "stem": "provisioning-cicd-infrastructure-with-iac",
+      "resource_id": "cicd-pipelines-provisioning-cicd-infrastructure-with-iac",
+      "content_status": "authored",
+      "objectives": [
+        "Interpret `terraform plan` output and `-detailed-exitcode` in a pipeline",
+        "Scope a build role's IAM policy to exact resource ARNs",
+        "Diagnose and reconcile drift between deployed infrastructure and Terraform code",
+        "Verify that teardown removed every billable resource",
+        "Explain the ongoing cost profile of provisioned CI/CD infrastructure"
+      ],
+      "questions": [
+        {
+          "id": "cicd-pipelines-provisioning-cicd-infrastructure-with-iac-q1",
+          "type": "multiple_choice",
+          "difficulty": "beginner",
+          "objective": "Verify that teardown removed every billable resource",
+          "prompt": "`terraform destroy` fails on the artifact bucket because it still holds objects from earlier builds. Which argument on `aws_s3_bucket` prevents that failure?",
+          "options": [
+            { "id": "a", "text": "`lifecycle { prevent_destroy = false }` on the bucket resource" },
+            { "id": "b", "text": "`force_destroy = true`" },
+            { "id": "c", "text": "`acl = \"private\"` paired with a lifecycle expiration rule" },
+            { "id": "d", "text": "`versioning { enabled = false }` on the bucket resource" }
+          ],
+          "answer": ["b"],
+          "explanation": "`force_destroy = true` lets Terraform delete the objects along with the bucket, which is what keeps teardown from leaving a billable bucket behind. `prevent_destroy = false` is only the absence of a destroy guard; it does nothing about the objects inside.",
+          "source": "https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket"
+        },
+        {
+          "id": "cicd-pipelines-provisioning-cicd-infrastructure-with-iac-q2",
+          "type": "multiple_choice",
+          "difficulty": "intermediate",
+          "objective": "Interpret `terraform plan` output and `-detailed-exitcode` in a pipeline",
+          "prompt": "A pipeline step runs `terraform plan -detailed-exitcode` and the command exits with status 2. What does that tell you?",
+          "options": [
+            { "id": "a", "text": "The plan succeeded and there are changes waiting to be applied" },
+            { "id": "b", "text": "The plan errored out, most likely on missing provider credentials" },
+            { "id": "c", "text": "The plan succeeded and produced an entirely empty diff" },
+            { "id": "d", "text": "The state file is locked by another run of the pipeline" }
+          ],
+          "answer": ["a"],
+          "explanation": "With `-detailed-exitcode`, 0 means success with an empty diff, 1 means error, and 2 means success with changes present. Treating 2 as a failure is the common mistake, because a nonzero exit normally fails a CI step even though the plan itself worked.",
+          "source": "https://developer.hashicorp.com/terraform/cli/commands/plan"
+        },
+        {
+          "id": "cicd-pipelines-provisioning-cicd-infrastructure-with-iac-q3",
+          "type": "multiple_choice",
+          "difficulty": "advanced",
+          "objective": "Diagnose and reconcile drift between deployed infrastructure and Terraform code",
+          "prompt": "A teammate added an extra IAM action to the CodeBuild role's inline policy directly in the AWS console to unblock a build, without touching the Terraform. What does the next `terraform plan` show?",
+          "options": [
+            { "id": "a", "text": "No changes, because inline role policies are not tracked in state" },
+            { "id": "b", "text": "A destroy-and-recreate of the IAM role, cutting off any running build" },
+            { "id": "c", "text": "An in-place update that removes the console-added action" },
+            { "id": "d", "text": "An error, because the remote resource no longer matches its state serial" }
+          ],
+          "answer": ["c"],
+          "explanation": "Terraform refreshes the real policy document, sees it differs from the configuration, and plans to rewrite it back to what the code says, silently discarding the manual grant. Getting back in sync means deciding whether the permission was legitimate and, if so, adding it to the `.tf` file before applying.",
+          "source": "Lesson section: 'Self-Assessment'"
+        },
+        {
+          "id": "cicd-pipelines-provisioning-cicd-infrastructure-with-iac-q4",
+          "type": "multi_select",
+          "difficulty": "intermediate",
+          "objective": "Scope a build role's IAM policy to exact resource ARNs",
+          "prompt": "The lab's CodeBuild policy names the artifact bucket ARN and the log group ARN rather than `*`. What does that scoping actually buy you?",
+          "options": [
+            { "id": "a", "text": "Leaked build credentials cannot read other buckets in the account" },
+            { "id": "b", "text": "The role can no longer be assumed by any principal other than CodeBuild" },
+            { "id": "c", "text": "A misconfigured buildspec cannot write into an unrelated log group" },
+            { "id": "d", "text": "S3 charges from the build land on the project's own bucket" },
+            { "id": "e", "text": "The role's blast radius is reviewable in a diff instead of a console screen" }
+          ],
+          "answer": ["a", "c", "e"],
+          "explanation": "Narrow resource ARNs bound what the role can touch if its credentials leak or a buildspec goes wrong, and keeping the policy in code makes that boundary reviewable. Who may assume the role is governed by the separate `assume_role_policy` trust document, not by these resource ARNs.",
+          "source": "Lesson lab: 'main.tf' (aws_iam_role_policy.codebuild)"
+        },
+        {
+          "id": "cicd-pipelines-provisioning-cicd-infrastructure-with-iac-q5",
+          "type": "true_false",
+          "difficulty": "intermediate",
+          "objective": "Explain the ongoing cost profile of provisioned CI/CD infrastructure",
+          "prompt": "CodeBuild bills per build-minute, so leaving the lab's CodeBuild project, artifact bucket, and log group in place after the lab costs nothing until someone runs another build.",
+          "options": [
+            { "id": "a", "text": "True" },
+            { "id": "b", "text": "False" }
+          ],
+          "answer": ["b"],
+          "explanation": "The project definition itself is free and builds are billed per minute, but the S3 bucket and the CloudWatch log group are billed for stored data whether or not a build ever runs again. That is why the lab treats `terraform destroy` plus the three verification commands as a required step rather than optional cleanup.",
+          "source": "Lesson section: 'Cleanup'"
+        }
+      ]
+    }
+  ]
+}
