@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "last_updated": "2026-07-31",
   "track_slug": "cicd-pipelines",
   "passing_score": 80,
   "lessons": [
@@ -26,7 +27,8 @@
             { "id": "a", "text": "Blue/green, keeping the previous environment warm for instant rollback" },
             { "id": "b", "text": "Canary, starting at 5% of traffic and ramping over an hour" },
             { "id": "c", "text": "Rolling, replacing instances a few at a time behind health checks" },
-            { "id": "d", "text": "Recreate, stopping every instance and then starting the new version" }
+            { "id": "d", "text": "Recreate, stopping every instance and then starting the new version" },
+            { "id": "e", "text": "A/B testing, assigning each user to a persistent application variant" }
           ],
           "answer": ["c"],
           "explanation": "Rolling reuses the existing fleet and needs only health checks plus enough spare capacity to replace a few instances at a time. Blue/green is the tempting pick because its rollback is fastest, but it requires a second full-size environment that the budget rules out.",
@@ -42,7 +44,8 @@
             { "id": "a", "text": "Nothing, because the orchestrator stops old pods before the migration is applied" },
             { "id": "b", "text": "Old pods start erroring, because the column they query no longer exists" },
             { "id": "c", "text": "New pods start erroring, because migrations only run after the rollout finishes" },
-            { "id": "d", "text": "Readiness probes fail on the new pods, so the rollout halts before users notice" }
+            { "id": "d", "text": "Readiness probes fail on the new pods, so the rollout halts before users notice" },
+            { "id": "e", "text": "The database keeps both column names automatically until every old pod exits" }
           ],
           "answer": ["b"],
           "explanation": "A rolling update deliberately runs two code versions side by side, so the migration must be backward compatible with the version still serving traffic. The readiness-probe answer is tempting, but the new pods are healthy here; it is the old ones that break.",
@@ -75,7 +78,8 @@
             { "id": "a", "text": "Canary routing forces a redeploy every time the percentage is changed" },
             { "id": "b", "text": "Canary routing cannot keep two versions of a service running concurrently" },
             { "id": "c", "text": "Canary routing splits by share of traffic, not by which tenant is calling" },
-            { "id": "d", "text": "Canary routing needs a duplicate environment this team has not budgeted for" }
+            { "id": "d", "text": "Canary routing needs a duplicate environment this team has not budgeted for" },
+            { "id": "e", "text": "Canary routing cannot be reversed until every tenant has received the new code" }
           ],
           "answer": ["c"],
           "explanation": "The requirement is segment targeting and per-tenant reversal, which needs a feature flag keyed on tenant ID; a percentage split assigns traffic without regard to who the caller is. Running two versions at once is exactly what canary does well, so option b inverts the truth.",
@@ -91,7 +95,8 @@
             { "id": "a", "text": "Their connections are severed, because the cutover only redirects new connections" },
             { "id": "b", "text": "The load balancer transparently migrates the open sockets over to green" },
             { "id": "c", "text": "They stay on blue indefinitely, since the balancer cannot reclaim established sockets" },
-            { "id": "d", "text": "They are dropped at the moment of the cutover, before blue is torn down" }
+            { "id": "d", "text": "They are dropped at the moment of the cutover, before blue is torn down" },
+            { "id": "e", "text": "They reconnect to green without interruption because both environments share a load balancer" }
           ],
           "answer": ["a"],
           "explanation": "A cutover changes where new connections land; established connections keep talking to blue until blue disappears, which is why a drain window is a required guardrail. Option d is close but wrong on timing: the break comes at teardown, not at the switch.",
@@ -122,7 +127,8 @@
             { "id": "a", "text": "All three runs finish and whichever completes last reports the check" },
             { "id": "b", "text": "The two earlier runs are canceled and only the newest one continues" },
             { "id": "c", "text": "The later two runs queue behind the first and start when it completes" },
-            { "id": "d", "text": "The second run is dropped and the third queues behind the first" }
+            { "id": "d", "text": "The second run is dropped and the third queues behind the first" },
+            { "id": "e", "text": "The pushes are combined into one run whose checkout contains all three commits" }
           ],
           "answer": ["b"],
           "explanation": "A shared concurrency group allows one run at a time, and `cancel-in-progress: true` terminates the run already executing so the newest one takes over. Queueing is what you get with the default `cancel-in-progress: false`, not with it enabled.",
@@ -138,7 +144,8 @@
             { "id": "a", "text": "The step succeeds but caches nothing, and the install runs normally" },
             { "id": "b", "text": "The step succeeds and stores the pnpm store under an npm cache key" },
             { "id": "c", "text": "The install step fails instead, because `npm ci` is invoked implicitly" },
-            { "id": "d", "text": "The Setup Node step fails: no lock file matches the npm cache patterns" }
+            { "id": "d", "text": "The Setup Node step fails: no lock file matches the npm cache patterns" },
+            { "id": "e", "text": "Setup Node rewrites `pnpm-lock.yaml` into an npm-compatible lock file before caching" }
           ],
           "answer": ["d"],
           "explanation": "When `cache` is set, setup-node looks for that manager's lock file in the workspace and throws `Dependencies lock file is not found in ...` when none is present, failing the step outright. It does not degrade to a silent no-op, which is the intuitive but wrong guess.",
@@ -171,7 +178,8 @@
             { "id": "a", "text": "The job runs its steps and pauses just before the final one" },
             { "id": "b", "text": "The job is skipped and has to be re-run by hand after approval" },
             { "id": "c", "text": "The job is waiting and its environment secrets are not yet readable" },
-            { "id": "d", "text": "The job runs with repository secrets standing in for environment secrets" }
+            { "id": "d", "text": "The job runs with repository secrets standing in for environment secrets" },
+            { "id": "e", "text": "The job starts on an isolated runner but network access stays disabled until approval" }
           ],
           "answer": ["c"],
           "explanation": "The job does not start at all until a reviewer approves, and environment secrets are only released to it once every protection rule has passed. Nothing is skipped and no fallback secret source is substituted.",
@@ -179,16 +187,19 @@
         },
         {
           "id": "cicd-pipelines-github-actions-ci-cd-workshop-q5",
-          "type": "true_false",
+          "type": "multiple_choice",
           "difficulty": "advanced",
           "objective": "Explain what a pull request from a fork can and cannot access in a workflow",
-          "prompt": "A workflow triggered by the `pull_request` event from a forked repository receives the base repository's secrets and a read/write `GITHUB_TOKEN`.",
+          "prompt": "An untrusted contributor opens a pull request from a fork. Which default security boundary applies to a workflow triggered with `pull_request`?",
           "options": [
-            { "id": "a", "text": "True" },
-            { "id": "b", "text": "False" }
+            { "id": "a", "text": "It receives all base-repository secrets but a read-only `GITHUB_TOKEN`" },
+            { "id": "b", "text": "Base-repository secrets are withheld and `GITHUB_TOKEN` is read-only" },
+            { "id": "c", "text": "It receives environment secrets only after the contributor approves the run" },
+            { "id": "d", "text": "It receives a read/write `GITHUB_TOKEN` but no other repository secrets" },
+            { "id": "e", "text": "The workflow is rewritten to use `pull_request_target` before any job is queued" }
           ],
           "answer": ["b"],
-          "explanation": "On `pull_request` from a fork, secrets are withheld and `GITHUB_TOKEN` is read-only, which is what makes it safe to run untrusted contributor code. The `pull_request_target` event is the one that grants secrets and a read/write token, and that is exactly why it must not check out fork code.",
+          "explanation": "On `pull_request` from a fork, Actions secrets are withheld and `GITHUB_TOKEN` is read-only, which is the safe boundary for running untrusted contributor code. `pull_request_target` runs in the base-repository context with elevated access and therefore must not execute untrusted fork code.",
           "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows"
         }
       ]
@@ -216,7 +227,8 @@
             { "id": "a", "text": "SHAs let GitHub cache the action between workflow runs" },
             { "id": "b", "text": "Version tags are resolved at queue time and slow the job down" },
             { "id": "c", "text": "Major-version tags are ignored entirely for third-party actions" },
-            { "id": "d", "text": "A tag can be repointed at different code after you reviewed it" }
+            { "id": "d", "text": "A tag can be repointed at different code after you reviewed it" },
+            { "id": "e", "text": "A tagged action cannot receive the caller job's scoped `GITHUB_TOKEN`" }
           ],
           "answer": ["d"],
           "explanation": "Tags are mutable refs, so an action author (or an attacker with push access) can move `v3` to new code that your pipeline then runs with your token. Pinning is a supply-chain control, not a caching or performance optimization.",
@@ -232,7 +244,8 @@
             { "id": "a", "text": "A composite action, referenced by `uses:` inside `steps:`" },
             { "id": "b", "text": "A reusable workflow, referenced by `uses:` at the job level" },
             { "id": "c", "text": "A composite action, invoked through an `on: workflow_call` trigger" },
-            { "id": "d", "text": "A reusable workflow, referenced by `uses:` inside `steps:`" }
+            { "id": "d", "text": "A reusable workflow, referenced by `uses:` inside `steps:`" },
+            { "id": "e", "text": "A workflow template copied into `.github/workflows/` at run time" }
           ],
           "answer": ["a"],
           "explanation": "A composite action runs as a step inside the caller's job, so it shares that runner and workspace. A reusable workflow is invoked at the job level and creates its own job with an isolated workspace, which breaks the shared-workspace requirement.",
@@ -248,7 +261,8 @@
             { "id": "a", "text": "`continue-on-error` defaults to false; set it to true on the job" },
             { "id": "b", "text": "`max-parallel` defaults to 1; raise it to 3 so all entries run" },
             { "id": "c", "text": "`fail-fast` defaults to true; set `fail-fast: false`" },
-            { "id": "d", "text": "`cancel-in-progress` defaults to true; set it to false" }
+            { "id": "d", "text": "`cancel-in-progress` defaults to true; set it to false" },
+            { "id": "e", "text": "`max-parallel` defaults to the matrix size; set it to 1" }
           ],
           "answer": ["c"],
           "explanation": "`strategy.fail-fast` defaults to true and cancels all in-progress and queued jobs in the matrix as soon as one fails, so compatibility matrices normally set it false. `continue-on-error` would also let siblings finish but changes how the failure is reported, and `cancel-in-progress` belongs to `concurrency`, not to matrices.",
@@ -281,7 +295,8 @@
             { "id": "a", "text": "A row for this template in the repository's top-level README table" },
             { "id": "b", "text": "A matching `ci/properties/my-template.properties.json` file" },
             { "id": "c", "text": "A `categories:` key added inside the workflow YAML file itself" },
-            { "id": "d", "text": "An SVG under `icons/` referenced from the workflow's `name:` key" }
+            { "id": "d", "text": "An SVG under `icons/` referenced from the workflow's `name:` key" },
+            { "id": "e", "text": "An `on: workflow_call` trigger so the onboarding UI can invoke the template" }
           ],
           "answer": ["b"],
           "explanation": "Every template needs a sibling `.properties.json` under that category's `properties/` folder, holding the name, description, iconName, and categories the UI renders. Those fields live in the JSON, not as extra keys in the workflow YAML.",
@@ -312,7 +327,8 @@
             { "id": "a", "text": "Whether `.gitlab-ci.yml` parses cleanly under the CI Lint tool" },
             { "id": "b", "text": "Whether `stages:` names every stage the jobs reference" },
             { "id": "c", "text": "Whether a runner is available and its tags match the jobs' `tags:`" },
-            { "id": "d", "text": "Whether the `rules:` conditions matched the current branch name" }
+            { "id": "d", "text": "Whether the `rules:` conditions matched the current branch name" },
+            { "id": "e", "text": "Whether the project has an artifact expiration policy configured" }
           ],
           "answer": ["c"],
           "explanation": "`pending` means the jobs were created and are waiting for a runner to claim them, so runner availability and tag matching come first. A `rules` mismatch is a real failure mode but produces jobs that never appear at all rather than jobs stuck pending.",
@@ -328,7 +344,8 @@
             { "id": "a", "text": "Cache entries are purged at the end of every pipeline run" },
             { "id": "b", "text": "Cache is scoped to one job and never crosses job boundaries" },
             { "id": "c", "text": "Cache paths cannot point at nested directories such as `coverage/`" },
-            { "id": "d", "text": "Cache is a best-effort optimization and is not guaranteed to be there" }
+            { "id": "d", "text": "Cache is a best-effort optimization and is not guaranteed to be there" },
+            { "id": "e", "text": "Cache files are available to merge request widgets but not to later jobs" }
           ],
           "answer": ["d"],
           "explanation": "GitLab documents caching as an optimization that is not guaranteed to work, so anything a downstream job or widget must have belongs in `artifacts`, which are stored in GitLab and available for download. Cache actually persists across pipelines rather than being purged, which makes option a the inverse of the truth.",
@@ -361,7 +378,8 @@
             { "id": "a", "text": "`test:e2e` waits for every job in the `build` stage before it starts" },
             { "id": "b", "text": "`test:e2e` starts as soon as `build` finishes, ahead of the stage ordering" },
             { "id": "c", "text": "`test:e2e` is relocated into the `build` stage for this pipeline run" },
-            { "id": "d", "text": "`test:e2e` starts immediately and pulls `build`'s artifacts once they exist" }
+            { "id": "d", "text": "`test:e2e` starts immediately and pulls `build`'s artifacts once they exist" },
+            { "id": "e", "text": "`test:e2e` waits for `lint` because `needs` cannot cross stage boundaries" }
           ],
           "answer": ["b"],
           "explanation": "`needs` converts stage ordering into a DAG, so a job runs the moment its named dependencies complete rather than waiting for whole stages to drain. It still waits for those dependencies, so it cannot start immediately as option d suggests.",
@@ -377,7 +395,8 @@
             { "id": "a", "text": "Protected variables are exposed only on protected branches or tags" },
             { "id": "b", "text": "Masked variables are blanked out on any branch other than the default one" },
             { "id": "c", "text": "Variables only expand inside jobs that declare an `environment:` block" },
-            { "id": "d", "text": "Group-level variables are not inherited by non-default branches" }
+            { "id": "d", "text": "Group-level variables are not inherited by non-default branches" },
+            { "id": "e", "text": "Protected variables are available only after a manual job is played" }
           ],
           "answer": ["a"],
           "explanation": "Protection controls when a variable is available: only pipelines running on protected branches or protected tags receive it, which is the point of marking a deploy credential protected. Masking is a separate setting that only replaces the value in job logs.",
@@ -408,7 +427,8 @@
             { "id": "a", "text": "Unit tests, because they instantiate the model class directly" },
             { "id": "b", "text": "Integration tests, because they run against a real database instance" },
             { "id": "c", "text": "E2E tests, because they exercise the whole stack through a browser" },
-            { "id": "d", "text": "Unit tests, because migration files are loaded during test collection" }
+            { "id": "d", "text": "Unit tests, because migration files are loaded during test collection" },
+            { "id": "e", "text": "Static linting, because it queries the live database schema before checking code" }
           ],
           "answer": ["b"],
           "explanation": "This is a seam failure between the ORM and the schema, which only shows up when a real database is in the loop, which is exactly what the lab's `postgres` service container provides. Unit tests are isolated from the database by design, so they cannot see the mismatch no matter how the model is exercised.",
@@ -424,7 +444,8 @@
             { "id": "a", "text": "`needs:` — a list is treated as \"any of these\", not \"all of these\"" },
             { "id": "b", "text": "The test jobs are missing an explicit `continue-on-error: false`" },
             { "id": "c", "text": "`if: always()` — the job runs regardless of how its `needs` resolved" },
-            { "id": "d", "text": "`if:` is evaluated before `needs:`, so the dependency never applies" }
+            { "id": "d", "text": "`if:` is evaluated before `needs:`, so the dependency never applies" },
+            { "id": "e", "text": "The deploy job has no `environment:` value, so failed dependencies are ignored" }
           ],
           "answer": ["c"],
           "explanation": "`needs` normally skips a dependent job when any listed job fails or is skipped, and `always()` is precisely the conditional that overrides that skip. The `needs` list itself is correct here: it does mean all three, so removing the `if:` restores the gate.",
@@ -440,7 +461,8 @@
             { "id": "a", "text": "Later steps are skipped once a step fails; add `if: always()` to the upload" },
             { "id": "b", "text": "The upload runs but writes an empty artifact; add `if: failure()` instead" },
             { "id": "c", "text": "Nothing is wrong; a failed step does not affect later steps in the job" },
-            { "id": "d", "text": "The artifact is discarded when the job fails; raise `retention-days`" }
+            { "id": "d", "text": "The artifact is discarded when the job fails; raise `retention-days`" },
+            { "id": "e", "text": "JUnit files can only be uploaded from a separate reporting job" }
           ],
           "answer": ["a"],
           "explanation": "A failed step stops the rest of the job, so the upload never executes and the evidence you need most is missing. `if: failure()` would upload only on failure and lose the passing baseline, so `always()` is the right condition for an evidence artifact.",
@@ -473,7 +495,8 @@
             { "id": "a", "text": "Skipped jobs are excluded from the merge decision until they eventually run" },
             { "id": "b", "text": "Required checks only evaluate jobs triggered by `push` events" },
             { "id": "c", "text": "The job's `if:` condition marks the result neutral rather than failing" },
-            { "id": "d", "text": "A skipped job reports its status as success" }
+            { "id": "d", "text": "A skipped job reports its status as success" },
+            { "id": "e", "text": "Required checks ignore every job that declares `needs:`" }
           ],
           "answer": ["d"],
           "explanation": "GitHub reports a skipped job's status as success, so a check that is skipped by a `needs:` gate never blocks the merge. That is why the required checks must be the test jobs themselves, which genuinely go red, rather than the downstream deploy job.",
@@ -504,7 +527,8 @@
             { "id": "a", "text": "A rollback deploy that strips the treatment code out of the build" },
             { "id": "b", "text": "A blue/green cutover pointing traffic back at the control environment" },
             { "id": "c", "text": "A config change carrying new weights; both variants stay deployed" },
-            { "id": "d", "text": "A revert commit that triggers a full redeploy of the service" }
+            { "id": "d", "text": "A revert commit that triggers a full redeploy of the service" },
+            { "id": "e", "text": "A database migration that removes treatment assignments from user records" }
           ],
           "answer": ["c"],
           "explanation": "Both variants are already in the running code, so changing the split is a config publish, not a release event. Redeploying to remove the losing variant is a later cleanup step, not what turning the experiment off requires.",
@@ -520,7 +544,8 @@
             { "id": "a", "text": "Nothing — the salt only sets the order variants appear in the file" },
             { "id": "b", "text": "Users are rehashed and can flip variants, contaminating the collected data" },
             { "id": "c", "text": "Existing users keep their variant but new users stop being bucketed" },
-            { "id": "d", "text": "The weights are rederived from the salt, so the split drifts off 50/50" }
+            { "id": "d", "text": "The weights are rederived from the salt, so the split drifts off 50/50" },
+            { "id": "e", "text": "Only treatment users are rehashed because control is always bucket zero" }
           ],
           "answer": ["b"],
           "explanation": "The salt seeds the hash of the user identifier, so changing it reassigns every user and breaks the consistency the deterministic bucketing was there to provide. The weights are read straight from the config and are unaffected by the salt.",
@@ -536,7 +561,8 @@
             { "id": "a", "text": "WINNER: treatment — the primary metric outranks a latency guardrail" },
             { "id": "b", "text": "WINNER: control — a guardrail breach automatically promotes control" },
             { "id": "c", "text": "HOLD — the sample size check runs last and has not yet cleared" },
-            { "id": "d", "text": "HOLD — guardrails are checked before the primary metric" }
+            { "id": "d", "text": "HOLD — guardrails are checked before the primary metric" },
+            { "id": "e", "text": "INCONCLUSIVE — every breached guardrail resets the sample-size counter" }
           ],
           "answer": ["d"],
           "explanation": "The script checks sample size, then guardrails, and only reaches the primary metric comparison if nothing has broken, so the conversion win is never evaluated. A guardrail breach is a hold and an investigation, not an automatic promotion of the other variant.",
@@ -569,7 +595,8 @@
             { "id": "a", "text": "Proceed — the guardrail is defined on aggregate p95 and it passed" },
             { "id": "b", "text": "Ramp to 25% so the logged-in segment reaches a usable sample size" },
             { "id": "c", "text": "Hold — the aggregate is masking a real regression in one segment" },
-            { "id": "d", "text": "Roll back and re-run with a new `bucket_salt` to rule out bad bucketing" }
+            { "id": "d", "text": "Roll back and re-run with a new `bucket_salt` to rule out bad bucketing" },
+            { "id": "e", "text": "Proceed for anonymous users and automatically exclude logged-in users from analysis" }
           ],
           "answer": ["c"],
           "explanation": "A regression confined to logged-in users is a genuine regression whose weight in the aggregate grows as the rollout ramps, so the aggregate passing is an artifact of dilution, not evidence of health. Ramping to collect more samples deliberately exposes more of the affected segment to a defect you have already measured.",
@@ -600,7 +627,8 @@
             { "id": "a", "text": "`lifecycle { prevent_destroy = false }` on the bucket resource" },
             { "id": "b", "text": "`force_destroy = true`" },
             { "id": "c", "text": "`acl = \"private\"` paired with a lifecycle expiration rule" },
-            { "id": "d", "text": "`versioning { enabled = false }` on the bucket resource" }
+            { "id": "d", "text": "`versioning { enabled = false }` on the bucket resource" },
+            { "id": "e", "text": "`ignore_changes = [bucket]` on the CodeBuild project" }
           ],
           "answer": ["b"],
           "explanation": "`force_destroy = true` lets Terraform delete the objects along with the bucket, which is what keeps teardown from leaving a billable bucket behind. `prevent_destroy = false` is only the absence of a destroy guard; it does nothing about the objects inside.",
@@ -616,7 +644,8 @@
             { "id": "a", "text": "The plan succeeded and there are changes waiting to be applied" },
             { "id": "b", "text": "The plan errored out, most likely on missing provider credentials" },
             { "id": "c", "text": "The plan succeeded and produced an entirely empty diff" },
-            { "id": "d", "text": "The state file is locked by another run of the pipeline" }
+            { "id": "d", "text": "The state file is locked by another run of the pipeline" },
+            { "id": "e", "text": "Terraform selected exit code 2 because the plan was saved with the `-out` option" }
           ],
           "answer": ["a"],
           "explanation": "With `-detailed-exitcode`, 0 means success with an empty diff, 1 means error, and 2 means success with changes present. Treating 2 as a failure is the common mistake, because a nonzero exit normally fails a CI step even though the plan itself worked.",
@@ -632,7 +661,8 @@
             { "id": "a", "text": "No changes, because inline role policies are not tracked in state" },
             { "id": "b", "text": "A destroy-and-recreate of the IAM role, cutting off any running build" },
             { "id": "c", "text": "An in-place update that removes the console-added action" },
-            { "id": "d", "text": "An error, because the remote resource no longer matches its state serial" }
+            { "id": "d", "text": "An error, because the remote resource no longer matches its state serial" },
+            { "id": "e", "text": "An import operation, because console changes create a second unmanaged policy" }
           ],
           "answer": ["c"],
           "explanation": "Terraform refreshes the real policy document, sees it differs from the configuration, and plans to rewrite it back to what the code says, silently discarding the manual grant. Getting back in sync means deciding whether the permission was legitimate and, if so, adding it to the `.tf` file before applying.",
@@ -657,13 +687,16 @@
         },
         {
           "id": "cicd-pipelines-provisioning-cicd-infrastructure-with-iac-q5",
-          "type": "true_false",
+          "type": "multiple_choice",
           "difficulty": "intermediate",
           "objective": "Explain the ongoing cost profile of provisioned CI/CD infrastructure",
-          "prompt": "CodeBuild bills per build-minute, so leaving the lab's CodeBuild project, artifact bucket, and log group in place after the lab costs nothing until someone runs another build.",
+          "prompt": "After the lab's final CodeBuild run, which cost statement correctly explains why teardown is still required?",
           "options": [
-            { "id": "a", "text": "True" },
-            { "id": "b", "text": "False" }
+            { "id": "a", "text": "Every defined CodeBuild project incurs an hourly charge even when idle" },
+            { "id": "b", "text": "The project definition is free, but stored S3 artifacts and CloudWatch logs can continue accruing charges" },
+            { "id": "c", "text": "Only the IAM role incurs an idle charge after the final build completes" },
+            { "id": "d", "text": "All three resources become free automatically once CodeBuild reports success" },
+            { "id": "e", "text": "The S3 bucket is free while attached to CodeBuild, but the project reserves billed compute" }
           ],
           "answer": ["b"],
           "explanation": "The project definition itself is free and builds are billed per minute, but the S3 bucket and the CloudWatch log group are billed for stored data whether or not a build ever runs again. That is why the lab treats `terraform destroy` plus the three verification commands as a required step rather than optional cleanup.",
